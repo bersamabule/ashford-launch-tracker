@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ashford English Launch Tracker</title>
+    <title>Ashford English Launch Tracker - Cloud Edition</title>
     <style>
         * {
             margin: 0;
@@ -34,6 +34,28 @@
         .header h1 {
             color: #333;
             margin-bottom: 10px;
+        }
+        
+        .sync-status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            background: #28a745;
+            color: white;
+            border-radius: 20px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .sync-status.syncing {
+            background: #ffc107;
+        }
+        
+        .sync-status.offline {
+            background: #dc3545;
         }
         
         .countdown-grid {
@@ -342,12 +364,53 @@
         .button:hover {
             opacity: 0.9;
         }
+        
+        .config-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .config-section h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .config-input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
+    <div class="sync-status" id="syncStatus">
+        <span id="syncIcon">☁️</span>
+        <span id="syncText">Offline Mode</span>
+    </div>
+    
     <div class="container">
         <div class="header">
-            <h1>🎯 Ashford English Launch Tracker</h1>
+            <h1>🎯 Ashford English Launch Tracker - Cloud Edition</h1>
             <div class="countdown-grid">
                 <div class="countdown-card">
                     <div class="number" id="daysToDecision">61</div>
@@ -369,10 +432,11 @@
         </div>
         
         <div class="tabs">
-            <button class="tab active" onclick="switchTab('today')">Today's Tasks</button>
-            <button class="tab" onclick="switchTab('timeline')">Timeline</button>
-            <button class="tab" onclick="switchTab('documents')">Documents</button>
-            <button class="tab" onclick="switchTab('all')">All Events</button>
+            <button class="tab active" onclick="switchTab('today', event)">Today's Tasks</button>
+            <button class="tab" onclick="switchTab('timeline', event)">Timeline</button>
+            <button class="tab" onclick="switchTab('documents', event)">Documents</button>
+            <button class="tab" onclick="switchTab('all', event)">All Events</button>
+            <button class="tab" onclick="switchTab('settings', event)">⚙️ Settings</button>
         </div>
         
         <div class="content" id="content">
@@ -412,82 +476,286 @@
         </div>
     </div>
     
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
     <script>
-        // Initialize data structure
-        const APP_DATA_KEY = 'ashfordTrackerData';
+        // ========== CONFIGURATION ==========
+        // Replace these with your Supabase project details
+        let SUPABASE_URL = localStorage.getItem('supabase_url') || '';
+        let SUPABASE_ANON_KEY = localStorage.getItem('supabase_key') || '';
+        let supabaseClient = null;
         
-        // Pre-loaded critical events
+        // Initialize Supabase if credentials exist
+        if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+            supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+        
+        // ========== DATA STRUCTURE ==========
         const initialEvents = [
             // Citizenship Track
-            {id: 1, title: "SKCK Application at Mabes Polri", date: "2025-09-22", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 2, title: "Health Check at Approved Clinic", date: "2025-09-23", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 3, title: "Complete AHU Online Registration", date: "2025-09-25", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 4, title: "Submit Online Application & Pay PNBP", date: "2025-09-26", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 5, title: "Courier Physical Documents", date: "2025-09-29", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 6, title: "Submit Canada Renunciation Form", date: "2025-10-01", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 7, title: "Completeness Check Decision", date: "2025-10-15", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 8, title: "Ministry Decision Expected", date: "2025-11-21", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 9, title: "Oath Ceremony", date: "2025-11-26", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 10, title: "Return Immigration Documents", date: "2025-11-27", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 11, title: "Receive KTP/KK as WNI", date: "2025-11-30", track: "CITIZENSHIP", status: "PENDING"},
-            {id: 12, title: "Register NIB with KBLI 85500", date: "2025-12-06", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "SKCK Application at Mabes Polri", date: "2025-09-22", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Health Check at Approved Clinic", date: "2025-09-23", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Complete AHU Online Registration", date: "2025-09-25", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Submit Online Application & Pay PNBP", date: "2025-09-26", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Courier Physical Documents", date: "2025-09-29", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Submit Canada Renunciation Form", date: "2025-10-01", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Completeness Check Decision", date: "2025-10-15", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Ministry Decision Expected", date: "2025-11-21", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Oath Ceremony", date: "2025-11-26", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Return Immigration Documents", date: "2025-11-27", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Receive KTP/KK as WNI", date: "2025-11-30", track: "CITIZENSHIP", status: "PENDING"},
+            {title: "Register NIB with KBLI 85500", date: "2025-12-06", track: "CITIZENSHIP", status: "PENDING"},
             
             // Business Track
-            {id: 13, title: "Finalize Curriculum v1.0", date: "2025-10-01", track: "BUSINESS", status: "PENDING"},
-            {id: 14, title: "Complete Gold Coast Lease Agreement", date: "2025-10-15", track: "BUSINESS", status: "PENDING"},
-            {id: 15, title: "Launch Website (Coming Soon)", date: "2025-10-15", track: "BUSINESS", status: "PENDING"},
-            {id: 16, title: "Create Marketing Materials", date: "2025-10-20", track: "BUSINESS", status: "PENDING"},
-            {id: 17, title: "Begin Pre-enrollment Campaign", date: "2025-11-01", track: "BUSINESS", status: "PENDING"},
-            {id: 18, title: "Gold Coast Final Approval", date: "2025-11-20", track: "BUSINESS", status: "PENDING"},
-            {id: 19, title: "Obtain Insurance Coverage", date: "2025-11-25", track: "BUSINESS", status: "PENDING"},
-            {id: 20, title: "Studio Setup Complete", date: "2025-12-01", track: "BUSINESS", status: "PENDING"},
-            {id: 21, title: "Soft Launch (3-5 Families)", date: "2025-12-15", track: "BUSINESS", status: "PENDING"},
-            {id: 22, title: "Full Operations Begin", date: "2026-01-01", track: "BUSINESS", status: "PENDING"}
+            {title: "Finalize Curriculum v1.0", date: "2025-10-01", track: "BUSINESS", status: "PENDING"},
+            {title: "Complete Gold Coast Lease Agreement", date: "2025-10-15", track: "BUSINESS", status: "PENDING"},
+            {title: "Launch Website (Coming Soon)", date: "2025-10-15", track: "BUSINESS", status: "PENDING"},
+            {title: "Create Marketing Materials", date: "2025-10-20", track: "BUSINESS", status: "PENDING"},
+            {title: "Begin Pre-enrollment Campaign", date: "2025-11-01", track: "BUSINESS", status: "PENDING"},
+            {title: "Gold Coast Final Approval", date: "2025-11-20", track: "BUSINESS", status: "PENDING"},
+            {title: "Obtain Insurance Coverage", date: "2025-11-25", track: "BUSINESS", status: "PENDING"},
+            {title: "Studio Setup Complete", date: "2025-12-01", track: "BUSINESS", status: "PENDING"},
+            {title: "Soft Launch (3-5 Families)", date: "2025-12-15", track: "BUSINESS", status: "PENDING"},
+            {title: "Full Operations Begin", date: "2026-01-01", track: "BUSINESS", status: "PENDING"}
         ];
         
         const initialDocuments = [
             // Citizenship Documents
-            {id: 1, name: "Passport Bio Page", type: "CITIZENSHIP", status: "OBTAINED"},
-            {id: 2, name: "Birth Certificate", type: "CITIZENSHIP", status: "OBTAINED"},
-            {id: 3, name: "Marriage Certificate (Apostilled)", type: "CITIZENSHIP", status: "OBTAINED"},
-            {id: 4, name: "KITAP History (5 years)", type: "CITIZENSHIP", status: "OBTAINED"},
-            {id: 5, name: "SKCK from Mabes Polri", type: "CITIZENSHIP", status: "NEEDED"},
-            {id: 6, name: "Health Certificate", type: "CITIZENSHIP", status: "NEEDED"},
-            {id: 7, name: "Spouse KTP/KK", type: "CITIZENSHIP", status: "OBTAINED"},
-            {id: 8, name: "Domicile Letter", type: "CITIZENSHIP", status: "OBTAINED"},
-            {id: 9, name: "CIT-0302 Renunciation Form", type: "CITIZENSHIP", status: "PENDING"},
+            {name: "Passport Bio Page", type: "CITIZENSHIP", status: "OBTAINED"},
+            {name: "Birth Certificate", type: "CITIZENSHIP", status: "OBTAINED"},
+            {name: "Marriage Certificate (Apostilled)", type: "CITIZENSHIP", status: "OBTAINED"},
+            {name: "KITAP History (5 years)", type: "CITIZENSHIP", status: "OBTAINED"},
+            {name: "SKCK from Mabes Polri", type: "CITIZENSHIP", status: "NEEDED"},
+            {name: "Health Certificate", type: "CITIZENSHIP", status: "NEEDED"},
+            {name: "Spouse KTP/KK", type: "CITIZENSHIP", status: "OBTAINED"},
+            {name: "Domicile Letter", type: "CITIZENSHIP", status: "OBTAINED"},
+            {name: "CIT-0302 Renunciation Form", type: "CITIZENSHIP", status: "PENDING"},
             
             // Business Documents
-            {id: 10, name: "Gold Coast Lease Agreement", type: "BUSINESS", status: "PENDING"},
-            {id: 11, name: "Insurance Policy", type: "BUSINESS", status: "NEEDED"},
-            {id: 12, name: "Scholars Agreement Template", type: "BUSINESS", status: "PENDING"},
-            {id: 13, name: "Privacy Policy", type: "BUSINESS", status: "OBTAINED"},
-            {id: 14, name: "Curriculum Materials", type: "BUSINESS", status: "PENDING"},
-            {id: 15, name: "NIB Registration", type: "BUSINESS", status: "NEEDED"}
+            {name: "Gold Coast Lease Agreement", type: "BUSINESS", status: "PENDING"},
+            {name: "Insurance Policy", type: "BUSINESS", status: "NEEDED"},
+            {name: "Scholars Agreement Template", type: "BUSINESS", status: "PENDING"},
+            {name: "Privacy Policy", type: "BUSINESS", status: "OBTAINED"},
+            {name: "Curriculum Materials", type: "BUSINESS", status: "PENDING"},
+            {name: "NIB Registration", type: "BUSINESS", status: "NEEDED"}
         ];
         
-        // Load or initialize data
-        function loadData() {
-            const stored = localStorage.getItem(APP_DATA_KEY);
-            if (stored) {
-                return JSON.parse(stored);
-            }
-            return {
-                events: initialEvents,
-                documents: initialDocuments,
-                lastUpdated: new Date().toISOString()
-            };
-        }
-        
-        function saveData(data) {
-            data.lastUpdated = new Date().toISOString();
-            localStorage.setItem(APP_DATA_KEY, JSON.stringify(data));
-        }
-        
-        let appData = loadData();
+        let events = [];
+        let documents = [];
         let currentTab = 'today';
+        let isOnline = false;
         
-        // Calculate days between dates
+        // ========== SUPABASE FUNCTIONS ==========
+        async function initializeSupabase() {
+            if (!supabaseClient) {
+                updateSyncStatus('offline');
+                return false;
+            }
+            
+            try {
+                // Test connection
+                const { data, error } = await supabaseClient
+                    .from('events')
+                    .select('count')
+                    .limit(1);
+                
+                if (error) throw error;
+                
+                updateSyncStatus('connected');
+                isOnline = true;
+                
+                // Load data from cloud
+                await loadFromCloud();
+                
+                // Set up real-time subscriptions
+                setupRealtimeSync();
+                
+                return true;
+            } catch (error) {
+                console.error('Supabase connection error:', error);
+                updateSyncStatus('offline');
+                isOnline = false;
+                loadFromLocalStorage();
+                return false;
+            }
+        }
+        
+        async function loadFromCloud() {
+            if (!supabaseClient) return;
+            
+            updateSyncStatus('syncing');
+            
+            try {
+                // Load events
+                const { data: cloudEvents, error: eventsError } = await supabaseClient
+                    .from('events')
+                    .select('*')
+                    .order('date', { ascending: true });
+                
+                if (eventsError) throw eventsError;
+                
+                // Load documents
+                const { data: cloudDocs, error: docsError } = await supabaseClient
+                    .from('documents')
+                    .select('*')
+                    .order('id', { ascending: true });
+                
+                if (docsError) throw docsError;
+                
+                // If cloud is empty, initialize with default data
+                if (cloudEvents.length === 0 && cloudDocs.length === 0) {
+                    await initializeCloudData();
+                } else {
+                    events = cloudEvents;
+                    documents = cloudDocs;
+                    saveToLocalStorage();
+                }
+                
+                updateSyncStatus('connected');
+                updateCountdowns();
+                renderContent();
+                
+            } catch (error) {
+                console.error('Error loading from cloud:', error);
+                updateSyncStatus('offline');
+                loadFromLocalStorage();
+            }
+        }
+        
+        async function initializeCloudData() {
+            if (!supabaseClient) return;
+            
+            try {
+                // Insert initial events
+                const { error: eventsError } = await supabaseClient
+                    .from('events')
+                    .insert(initialEvents);
+                
+                if (eventsError) throw eventsError;
+                
+                // Insert initial documents
+                const { error: docsError } = await supabaseClient
+                    .from('documents')
+                    .insert(initialDocuments);
+                
+                if (docsError) throw docsError;
+                
+                // Reload data
+                await loadFromCloud();
+                
+            } catch (error) {
+                console.error('Error initializing cloud data:', error);
+            }
+        }
+        
+        function setupRealtimeSync() {
+            if (!supabaseClient) return;
+            
+            // Subscribe to events changes
+            supabaseClient
+                .channel('events-changes')
+                .on('postgres_changes', 
+                    { event: '*', schema: 'public', table: 'events' },
+                    (payload) => {
+                        console.log('Event change received:', payload);
+                        loadFromCloud();
+                    }
+                )
+                .subscribe();
+            
+            // Subscribe to documents changes
+            supabaseClient
+                .channel('documents-changes')
+                .on('postgres_changes',
+                    { event: '*', schema: 'public', table: 'documents' },
+                    (payload) => {
+                        console.log('Document change received:', payload);
+                        loadFromCloud();
+                    }
+                )
+                .subscribe();
+        }
+        
+        async function syncToCloud() {
+            if (!supabaseClient || !isOnline) return;
+            
+            updateSyncStatus('syncing');
+            
+            try {
+                // For simplicity, we'll upsert all data
+                // In production, you'd want to track changes more efficiently
+                
+                // Sync events
+                const { error: eventsError } = await supabaseClient
+                    .from('events')
+                    .upsert(events);
+                
+                if (eventsError) throw eventsError;
+                
+                // Sync documents
+                const { error: docsError } = await supabaseClient
+                    .from('documents')
+                    .upsert(documents);
+                
+                if (docsError) throw docsError;
+                
+                updateSyncStatus('connected');
+                
+            } catch (error) {
+                console.error('Error syncing to cloud:', error);
+                updateSyncStatus('offline');
+            }
+        }
+        
+        // ========== LOCAL STORAGE FUNCTIONS ==========
+        function loadFromLocalStorage() {
+            const storedEvents = localStorage.getItem('ashford_events');
+            const storedDocs = localStorage.getItem('ashford_documents');
+            
+            if (storedEvents) {
+                events = JSON.parse(storedEvents);
+            } else {
+                events = initialEvents.map((e, i) => ({ ...e, id: i + 1 }));
+            }
+            
+            if (storedDocs) {
+                documents = JSON.parse(storedDocs);
+            } else {
+                documents = initialDocuments.map((d, i) => ({ ...d, id: i + 1 }));
+            }
+        }
+        
+        function saveToLocalStorage() {
+            localStorage.setItem('ashford_events', JSON.stringify(events));
+            localStorage.setItem('ashford_documents', JSON.stringify(documents));
+        }
+        
+        // ========== UI FUNCTIONS ==========
+        function updateSyncStatus(status) {
+            const statusEl = document.getElementById('syncStatus');
+            const iconEl = document.getElementById('syncIcon');
+            const textEl = document.getElementById('syncText');
+            
+            switch(status) {
+                case 'connected':
+                    statusEl.className = 'sync-status';
+                    iconEl.textContent = '✅';
+                    textEl.textContent = 'Cloud Sync Active';
+                    break;
+                case 'syncing':
+                    statusEl.className = 'sync-status syncing';
+                    iconEl.innerHTML = '<div class="loading-spinner"></div>';
+                    textEl.textContent = 'Syncing...';
+                    break;
+                case 'offline':
+                    statusEl.className = 'sync-status offline';
+                    iconEl.textContent = '❌';
+                    textEl.textContent = 'Offline Mode';
+                    break;
+            }
+        }
+        
         function daysBetween(date1, date2) {
             const d1 = new Date(date1);
             const d2 = new Date(date2);
@@ -495,7 +763,6 @@
             return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
         }
         
-        // Update countdown displays
         function updateCountdowns() {
             const today = new Date();
             const decisionDate = new Date('2025-11-21');
@@ -504,26 +771,24 @@
             document.getElementById('daysToDecision').textContent = daysBetween(today, decisionDate);
             document.getElementById('daysToLaunch').textContent = daysBetween(today, launchDate);
             
-            const completedTasks = appData.events.filter(e => e.status === 'COMPLETED').length;
+            const completedTasks = events.filter(e => e.status === 'COMPLETED').length;
             document.getElementById('completedTasks').textContent = completedTasks;
             
-            const documentsReady = appData.documents.filter(d => d.status === 'OBTAINED').length;
+            const documentsReady = documents.filter(d => d.status === 'OBTAINED').length;
             document.getElementById('documentsReady').textContent = documentsReady;
         }
         
-        // Switch between tabs
-        function switchTab(tab) {
+        function switchTab(tab, event) {
             currentTab = tab;
             
-            // Update tab styling
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            event.target.classList.add('active');
+            if (event && event.target) {
+                event.target.classList.add('active');
+            }
             
-            // Render content
             renderContent();
         }
         
-        // Render content based on current tab
         function renderContent() {
             const content = document.getElementById('content');
             
@@ -540,10 +805,12 @@
                 case 'all':
                     renderAllEvents();
                     break;
+                case 'settings':
+                    renderSettings();
+                    break;
             }
         }
         
-        // Render today's tasks
         function renderTodayTasks() {
             const content = document.getElementById('content');
             const today = new Date().toISOString().split('T')[0];
@@ -552,8 +819,7 @@
             
             let html = '<h2>Today\'s Focus</h2>';
             
-            // Today's tasks
-            const todayTasks = appData.events.filter(e => e.date === today && e.status !== 'COMPLETED');
+            const todayTasks = events.filter(e => e.date === today && e.status !== 'COMPLETED');
             if (todayTasks.length > 0) {
                 html += '<h3>📍 Today</h3>';
                 todayTasks.forEach(task => {
@@ -561,8 +827,7 @@
                 });
             }
             
-            // Overdue tasks
-            const overdueTasks = appData.events.filter(e => e.date < today && e.status !== 'COMPLETED');
+            const overdueTasks = events.filter(e => e.date < today && e.status !== 'COMPLETED');
             if (overdueTasks.length > 0) {
                 html += '<h3>⚠️ Overdue</h3>';
                 overdueTasks.forEach(task => {
@@ -570,8 +835,7 @@
                 });
             }
             
-            // Tomorrow's tasks
-            const tomorrowTasks = appData.events.filter(e => e.date === tomorrow && e.status !== 'COMPLETED');
+            const tomorrowTasks = events.filter(e => e.date === tomorrow && e.status !== 'COMPLETED');
             if (tomorrowTasks.length > 0) {
                 html += '<h3>🔜 Tomorrow</h3>';
                 tomorrowTasks.forEach(task => {
@@ -579,8 +843,7 @@
                 });
             }
             
-            // This week
-            const weekTasks = appData.events.filter(e => e.date > tomorrow && e.date <= weekFromNow && e.status !== 'COMPLETED');
+            const weekTasks = events.filter(e => e.date > tomorrow && e.date <= weekFromNow && e.status !== 'COMPLETED');
             if (weekTasks.length > 0) {
                 html += '<h3>📅 This Week</h3>';
                 weekTasks.forEach(task => {
@@ -591,7 +854,6 @@
             content.innerHTML = html;
         }
         
-        // Render single task
         function renderTask(task, type) {
             const checked = task.status === 'COMPLETED' ? 'checked' : '';
             const completed = task.status === 'COMPLETED' ? 'completed' : '';
@@ -612,10 +874,9 @@
             `;
         }
         
-        // Render timeline view
         function renderTimeline() {
             const content = document.getElementById('content');
-            const sortedEvents = [...appData.events].sort((a, b) => new Date(a.date) - new Date(b.date));
+            const sortedEvents = [...events].sort((a, b) => new Date(a.date) - new Date(b.date));
             
             let html = '<h2>Complete Timeline</h2>';
             html += '<div class="timeline">';
@@ -637,15 +898,13 @@
             content.innerHTML = html;
         }
         
-        // Render documents
         function renderDocuments() {
             const content = document.getElementById('content');
             
             let html = '<h2>Document Checklist</h2>';
             
-            // Progress bar
-            const obtained = appData.documents.filter(d => d.status === 'OBTAINED').length;
-            const total = appData.documents.length;
+            const obtained = documents.filter(d => d.status === 'OBTAINED').length;
+            const total = documents.length;
             const percentage = Math.round((obtained / total) * 100);
             
             html += `
@@ -656,18 +915,16 @@
                 </div>
             `;
             
-            // Citizenship documents
             html += '<h3>Citizenship Documents</h3>';
             html += '<div class="document-grid">';
-            appData.documents.filter(d => d.type === 'CITIZENSHIP').forEach(doc => {
+            documents.filter(d => d.type === 'CITIZENSHIP').forEach(doc => {
                 html += renderDocument(doc);
             });
             html += '</div>';
             
-            // Business documents
             html += '<h3>Business Documents</h3>';
             html += '<div class="document-grid">';
-            appData.documents.filter(d => d.type === 'BUSINESS').forEach(doc => {
+            documents.filter(d => d.type === 'BUSINESS').forEach(doc => {
                 html += renderDocument(doc);
             });
             html += '</div>';
@@ -675,7 +932,6 @@
             content.innerHTML = html;
         }
         
-        // Render single document
         function renderDocument(doc) {
             const statusClass = doc.status.toLowerCase();
             const statusIcon = doc.status === 'OBTAINED' ? '✓' : 
@@ -694,59 +950,128 @@
             `;
         }
         
-        // Render all events
         function renderAllEvents() {
             const content = document.getElementById('content');
             
             let html = '<h2>All Events</h2>';
             
-            // Citizenship events
             html += '<h3>Citizenship Track</h3>';
-            appData.events.filter(e => e.track === 'CITIZENSHIP').forEach(event => {
+            events.filter(e => e.track === 'CITIZENSHIP').forEach(event => {
                 html += renderTask(event, event.status === 'COMPLETED' ? 'completed' : 'upcoming');
             });
             
-            // Business events
             html += '<h3>Business Track</h3>';
-            appData.events.filter(e => e.track === 'BUSINESS').forEach(event => {
+            events.filter(e => e.track === 'BUSINESS').forEach(event => {
                 html += renderTask(event, event.status === 'COMPLETED' ? 'completed' : 'upcoming');
             });
             
             content.innerHTML = html;
         }
         
-        // Toggle task completion
-        function toggleTask(id) {
-            const event = appData.events.find(e => e.id === id);
+        function renderSettings() {
+            const content = document.getElementById('content');
+            
+            let html = `
+                <h2>Cloud Sync Settings</h2>
+                <div class="config-section">
+                    <h3>Supabase Configuration</h3>
+                    <p style="margin-bottom: 15px;">Enter your Supabase project details to enable cloud sync across all devices.</p>
+                    
+                    <label style="font-weight: bold; display: block; margin-bottom: 5px;">Supabase URL:</label>
+                    <input type="text" class="config-input" id="supabaseUrl" 
+                           placeholder="https://xxxxxxxxxxxx.supabase.co" 
+                           value="${SUPABASE_URL}">
+                    
+                    <label style="font-weight: bold; display: block; margin-bottom: 5px;">Supabase Anon Key:</label>
+                    <input type="text" class="config-input" id="supabaseKey" 
+                           placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." 
+                           value="${SUPABASE_ANON_KEY}">
+                    
+                    <button class="button primary" style="margin-top: 15px;" onclick="saveSupabaseConfig()">
+                        Save & Connect
+                    </button>
+                    
+                    <div style="margin-top: 20px; padding: 15px; background: #e8f4f8; border-radius: 5px;">
+                        <strong>Status:</strong> 
+                        <span id="configStatus">${isOnline ? '✅ Connected to Cloud' : '❌ Not Connected'}</span>
+                    </div>
+                </div>
+                
+                <div class="config-section" style="margin-top: 20px;">
+                    <h3>Data Management</h3>
+                    <button class="button secondary" onclick="exportData()">
+                        📥 Export Local Data
+                    </button>
+                    <button class="button secondary" onclick="importData()">
+                        📤 Import Data
+                    </button>
+                    <button class="button secondary" onclick="resetData()" style="background: #dc3545; color: white;">
+                        🔄 Reset All Data
+                    </button>
+                </div>
+            `;
+            
+            content.innerHTML = html;
+        }
+        
+        async function toggleTask(id) {
+            const event = events.find(e => e.id === id);
             if (event) {
                 event.status = event.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
-                saveData(appData);
+                
+                if (isOnline && supabaseClient) {
+                    try {
+                        const { error } = await supabaseClient
+                            .from('events')
+                            .update({ status: event.status })
+                            .eq('id', id);
+                        
+                        if (error) throw error;
+                    } catch (error) {
+                        console.error('Error updating task:', error);
+                    }
+                } else {
+                    saveToLocalStorage();
+                }
+                
                 updateCountdowns();
                 renderContent();
             }
         }
         
-        // Toggle document status
-        function toggleDocument(id) {
-            const doc = appData.documents.find(d => d.id === id);
+        async function toggleDocument(id) {
+            const doc = documents.find(d => d.id === id);
             if (doc) {
                 const statuses = ['NEEDED', 'PENDING', 'OBTAINED'];
                 const currentIndex = statuses.indexOf(doc.status);
                 doc.status = statuses[(currentIndex + 1) % statuses.length];
-                saveData(appData);
+                
+                if (isOnline && supabaseClient) {
+                    try {
+                        const { error } = await supabaseClient
+                            .from('documents')
+                            .update({ status: doc.status })
+                            .eq('id', id);
+                        
+                        if (error) throw error;
+                    } catch (error) {
+                        console.error('Error updating document:', error);
+                    }
+                } else {
+                    saveToLocalStorage();
+                }
+                
                 updateCountdowns();
                 renderContent();
             }
         }
         
-        // Format date for display
         function formatDate(dateStr) {
             const date = new Date(dateStr);
             const options = { month: 'short', day: 'numeric', year: 'numeric' };
             return date.toLocaleDateString('en-US', options);
         }
         
-        // Modal functions
         function openModal() {
             document.getElementById('addModal').classList.add('active');
             document.getElementById('eventDate').value = new Date().toISOString().split('T')[0];
@@ -756,7 +1081,7 @@
             document.getElementById('addModal').classList.remove('active');
         }
         
-        function addEvent() {
+        async function addEvent() {
             const title = document.getElementById('eventTitle').value;
             const track = document.getElementById('eventTrack').value;
             const date = document.getElementById('eventDate').value;
@@ -768,7 +1093,6 @@
             }
             
             const newEvent = {
-                id: appData.events.length + 1,
                 title: title,
                 track: track,
                 date: date,
@@ -776,20 +1100,140 @@
                 status: 'PENDING'
             };
             
-            appData.events.push(newEvent);
-            saveData(appData);
+            if (isOnline && supabaseClient) {
+                try {
+                    const { data, error } = await supabaseClient
+                        .from('events')
+                        .insert([newEvent])
+                        .select();
+                    
+                    if (error) throw error;
+                    
+                    events.push(data[0]);
+                } catch (error) {
+                    console.error('Error adding event:', error);
+                    // Fallback to local
+                    newEvent.id = events.length + 1;
+                    events.push(newEvent);
+                    saveToLocalStorage();
+                }
+            } else {
+                newEvent.id = events.length + 1;
+                events.push(newEvent);
+                saveToLocalStorage();
+            }
+            
             updateCountdowns();
             renderContent();
             closeModal();
             
-            // Clear form
             document.getElementById('eventTitle').value = '';
             document.getElementById('eventNotes').value = '';
         }
         
+        async function saveSupabaseConfig() {
+            const url = document.getElementById('supabaseUrl').value.trim();
+            const key = document.getElementById('supabaseKey').value.trim();
+            
+            if (!url || !key) {
+                alert('Please enter both Supabase URL and Anon Key');
+                return;
+            }
+            
+            localStorage.setItem('supabase_url', url);
+            localStorage.setItem('supabase_key', key);
+            
+            SUPABASE_URL = url;
+            SUPABASE_ANON_KEY = key;
+            supabaseClient = supabase.createClient(url, key);
+            
+            const connected = await initializeSupabase();
+            
+            document.getElementById('configStatus').innerHTML = 
+                connected ? '✅ Successfully connected to cloud!' : '❌ Connection failed. Please check your credentials.';
+        }
+        
+        function exportData() {
+            const data = {
+                events: events,
+                documents: documents,
+                exported: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ashford-tracker-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+        
+        function importData() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const text = await file.text();
+                try {
+                    const data = JSON.parse(text);
+                    
+                    if (data.events) events = data.events;
+                    if (data.documents) documents = data.documents;
+                    
+                    saveToLocalStorage();
+                    if (isOnline) await syncToCloud();
+                    
+                    updateCountdowns();
+                    renderContent();
+                    alert('Data imported successfully!');
+                } catch (error) {
+                    alert('Error importing data. Please check the file format.');
+                }
+            };
+            input.click();
+        }
+        
+        async function resetData() {
+            if (!confirm('This will reset all data to initial state. Are you sure?')) return;
+            
+            events = initialEvents.map((e, i) => ({ ...e, id: i + 1 }));
+            documents = initialDocuments.map((d, i) => ({ ...d, id: i + 1 }));
+            
+            saveToLocalStorage();
+            
+            if (isOnline && supabaseClient) {
+                try {
+                    // Delete all existing data
+                    await supabaseClient.from('events').delete().neq('id', 0);
+                    await supabaseClient.from('documents').delete().neq('id', 0);
+                    
+                    // Re-insert initial data
+                    await initializeCloudData();
+                } catch (error) {
+                    console.error('Error resetting cloud data:', error);
+                }
+            }
+            
+            updateCountdowns();
+            renderContent();
+        }
+        
         // Initialize app
-        updateCountdowns();
-        renderTodayTasks();
+        async function init() {
+            await initializeSupabase();
+            
+            if (!isOnline) {
+                loadFromLocalStorage();
+            }
+            
+            updateCountdowns();
+            renderTodayTasks();
+        }
+        
+        init();
     </script>
 </body>
 </html>
