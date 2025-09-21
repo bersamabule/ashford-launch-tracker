@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ashford English Launch Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .countdown-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .countdown-card {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .countdown-card .number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .countdown-card .label {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .tab {
+            background: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .content {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            transition: all 0.3s;
+        }
+        
+        .task-item:hover {
+            background: #e9ecef;
+        }
+        
+        .task-item.completed {
+            opacity: 0.6;
+            text-decoration: line-through;
+        }
+        
+        .task-item.overdue {
+            background: #fee;
+            border-left: 4px solid #e74c3c;
+        }
+        
+        .task-item.today {
+            background: #fffbf0;
+            border-left: 4px solid #f39c12;
+        }
+        
+        .task-item.upcoming {
+            border-left: 4px solid #3498db;
+        }
+        
+        .checkbox {
+            width: 20px;
+            height: 20px;
+            margin-right: 15px;
+            cursor: pointer;
+        }
+        
+        .task-content {
+            flex: 1;
+        }
+        
+        .task-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .task-meta {
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            margin-left: 8px;
+        }
+        
+        .badge.citizenship {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        
+        .badge.business {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.5s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .document-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        
+        .document-card {
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            cursor: pointer;
+        }
+        
+        .document-card.obtained {
+            background: #d4edda;
+            border: 1px solid #28a745;
+        }
+        
+        .document-card.pending {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+        }
+        
+        .document-card.needed {
+            background: #f8d7da;
+            border: 1px solid #dc3545;
+        }
+        
+        .timeline {
+            position: relative;
+            padding: 20px 0;
+        }
+        
+        .timeline-item {
+            display: flex;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        
+        .timeline-date {
+            min-width: 120px;
+            font-weight: bold;
+            color: #666;
+        }
+        
+        .timeline-content {
+            flex: 1;
+            padding-left: 30px;
+            border-left: 2px solid #e0e0e0;
+            position: relative;
+        }
+        
+        .timeline-content::before {
+            content: '';
+            position: absolute;
+            left: -6px;
+            top: 5px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #667eea;
+        }
+        
+        .timeline-item.completed .timeline-content::before {
+            background: #28a745;
+        }
+        
+        .add-button {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            border: none;
+            font-size: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+        
+        .add-button:hover {
+            transform: scale(1.1);
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: opacity 0.3s;
+        }
+        
+        .button.primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .button.secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+        
+        .button:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 Ashford English Launch Tracker</h1>
+            <div class="countdown-grid">
+                <div class="countdown-card">
+                    <div class="number" id="daysToDecision">61</div>
+                    <div class="label">Days to Citizenship Decision</div>
+                </div>
+                <div class="countdown-card">
+                    <div class="number" id="daysToLaunch">85</div>
+                    <div class="label">Days to Soft Launch</div>
+                </div>
+                <div class="countdown-card">
+                    <div class="number" id="completedTasks">0</div>
+                    <div class="label">Tasks Completed</div>
+                </div>
+                <div class="countdown-card">
+                    <div class="number" id="documentsReady">0</div>
+                    <div class="label">Documents Ready</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('today')">Today's Tasks</button>
+            <button class="tab" onclick="switchTab('timeline')">Timeline</button>
+            <button class="tab" onclick="switchTab('documents')">Documents</button>
+            <button class="tab" onclick="switchTab('all')">All Events</button>
+        </div>
+        
+        <div class="content" id="content">
+            <!-- Content will be dynamically loaded here -->
+        </div>
+    </div>
+    
+    <button class="add-button" onclick="openModal()">+</button>
+    
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <h2>Add New Event</h2>
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="eventTitle" placeholder="Enter event title">
+            </div>
+            <div class="form-group">
+                <label>Track</label>
+                <select id="eventTrack">
+                    <option value="CITIZENSHIP">Citizenship</option>
+                    <option value="BUSINESS">Business</option>
+                    <option value="BOTH">Both</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="eventDate">
+            </div>
+            <div class="form-group">
+                <label>Notes</label>
+                <textarea id="eventNotes" rows="3" placeholder="Additional notes"></textarea>
+            </div>
+            <div class="button-group">
+                <button class="button secondary" onclick="closeModal()">Cancel</button>
+                <button class="button primary" onclick="addEvent()">Add Event</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Initialize data structure
+        const APP_DATA_KEY = 'ashfordTrackerData';
+        
+        // Pre-loaded critical events
+        const initialEvents = [
+            // Citizenship Track
+            {id: 1, title: "SKCK Application at Mabes Polri", date: "2025-09-22", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 2, title: "Health Check at Approved Clinic", date: "2025-09-23", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 3, title: "Complete AHU Online Registration", date: "2025-09-25", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 4, title: "Submit Online Application & Pay PNBP", date: "2025-09-26", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 5, title: "Courier Physical Documents", date: "2025-09-29", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 6, title: "Submit Canada Renunciation Form", date: "2025-10-01", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 7, title: "Completeness Check Decision", date: "2025-10-15", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 8, title: "Ministry Decision Expected", date: "2025-11-21", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 9, title: "Oath Ceremony", date: "2025-11-26", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 10, title: "Return Immigration Documents", date: "2025-11-27", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 11, title: "Receive KTP/KK as WNI", date: "2025-11-30", track: "CITIZENSHIP", status: "PENDING"},
+            {id: 12, title: "Register NIB with KBLI 85500", date: "2025-12-06", track: "CITIZENSHIP", status: "PENDING"},
+            
+            // Business Track
+            {id: 13, title: "Finalize Curriculum v1.0", date: "2025-10-01", track: "BUSINESS", status: "PENDING"},
+            {id: 14, title: "Complete Gold Coast Lease Agreement", date: "2025-10-15", track: "BUSINESS", status: "PENDING"},
+            {id: 15, title: "Launch Website (Coming Soon)", date: "2025-10-15", track: "BUSINESS", status: "PENDING"},
+            {id: 16, title: "Create Marketing Materials", date: "2025-10-20", track: "BUSINESS", status: "PENDING"},
+            {id: 17, title: "Begin Pre-enrollment Campaign", date: "2025-11-01", track: "BUSINESS", status: "PENDING"},
+            {id: 18, title: "Gold Coast Final Approval", date: "2025-11-20", track: "BUSINESS", status: "PENDING"},
+            {id: 19, title: "Obtain Insurance Coverage", date: "2025-11-25", track: "BUSINESS", status: "PENDING"},
+            {id: 20, title: "Studio Setup Complete", date: "2025-12-01", track: "BUSINESS", status: "PENDING"},
+            {id: 21, title: "Soft Launch (3-5 Families)", date: "2025-12-15", track: "BUSINESS", status: "PENDING"},
+            {id: 22, title: "Full Operations Begin", date: "2026-01-01", track: "BUSINESS", status: "PENDING"}
+        ];
+        
+        const initialDocuments = [
+            // Citizenship Documents
+            {id: 1, name: "Passport Bio Page", type: "CITIZENSHIP", status: "OBTAINED"},
+            {id: 2, name: "Birth Certificate", type: "CITIZENSHIP", status: "OBTAINED"},
+            {id: 3, name: "Marriage Certificate (Apostilled)", type: "CITIZENSHIP", status: "OBTAINED"},
+            {id: 4, name: "KITAP History (5 years)", type: "CITIZENSHIP", status: "OBTAINED"},
+            {id: 5, name: "SKCK from Mabes Polri", type: "CITIZENSHIP", status: "NEEDED"},
+            {id: 6, name: "Health Certificate", type: "CITIZENSHIP", status: "NEEDED"},
+            {id: 7, name: "Spouse KTP/KK", type: "CITIZENSHIP", status: "OBTAINED"},
+            {id: 8, name: "Domicile Letter", type: "CITIZENSHIP", status: "OBTAINED"},
+            {id: 9, name: "CIT-0302 Renunciation Form", type: "CITIZENSHIP", status: "PENDING"},
+            
+            // Business Documents
+            {id: 10, name: "Gold Coast Lease Agreement", type: "BUSINESS", status: "PENDING"},
+            {id: 11, name: "Insurance Policy", type: "BUSINESS", status: "NEEDED"},
+            {id: 12, name: "Scholars Agreement Template", type: "BUSINESS", status: "PENDING"},
+            {id: 13, name: "Privacy Policy", type: "BUSINESS", status: "OBTAINED"},
+            {id: 14, name: "Curriculum Materials", type: "BUSINESS", status: "PENDING"},
+            {id: 15, name: "NIB Registration", type: "BUSINESS", status: "NEEDED"}
+        ];
+        
+        // Load or initialize data
+        function loadData() {
+            const stored = localStorage.getItem(APP_DATA_KEY);
+            if (stored) {
+                return JSON.parse(stored);
+            }
+            return {
+                events: initialEvents,
+                documents: initialDocuments,
+                lastUpdated: new Date().toISOString()
+            };
+        }
+        
+        function saveData(data) {
+            data.lastUpdated = new Date().toISOString();
+            localStorage.setItem(APP_DATA_KEY, JSON.stringify(data));
+        }
+        
+        let appData = loadData();
+        let currentTab = 'today';
+        
+        // Calculate days between dates
+        function daysBetween(date1, date2) {
+            const d1 = new Date(date1);
+            const d2 = new Date(date2);
+            const diffTime = Math.abs(d2 - d1);
+            return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        }
+        
+        // Update countdown displays
+        function updateCountdowns() {
+            const today = new Date();
+            const decisionDate = new Date('2025-11-21');
+            const launchDate = new Date('2025-12-15');
+            
+            document.getElementById('daysToDecision').textContent = daysBetween(today, decisionDate);
+            document.getElementById('daysToLaunch').textContent = daysBetween(today, launchDate);
+            
+            const completedTasks = appData.events.filter(e => e.status === 'COMPLETED').length;
+            document.getElementById('completedTasks').textContent = completedTasks;
+            
+            const documentsReady = appData.documents.filter(d => d.status === 'OBTAINED').length;
+            document.getElementById('documentsReady').textContent = documentsReady;
+        }
+        
+        // Switch between tabs
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            // Update tab styling
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Render content
+            renderContent();
+        }
+        
+        // Render content based on current tab
+        function renderContent() {
+            const content = document.getElementById('content');
+            
+            switch(currentTab) {
+                case 'today':
+                    renderTodayTasks();
+                    break;
+                case 'timeline':
+                    renderTimeline();
+                    break;
+                case 'documents':
+                    renderDocuments();
+                    break;
+                case 'all':
+                    renderAllEvents();
+                    break;
+            }
+        }
+        
+        // Render today's tasks
+        function renderTodayTasks() {
+            const content = document.getElementById('content');
+            const today = new Date().toISOString().split('T')[0];
+            const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+            const weekFromNow = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+            
+            let html = '<h2>Today\'s Focus</h2>';
+            
+            // Today's tasks
+            const todayTasks = appData.events.filter(e => e.date === today && e.status !== 'COMPLETED');
+            if (todayTasks.length > 0) {
+                html += '<h3>📍 Today</h3>';
+                todayTasks.forEach(task => {
+                    html += renderTask(task, 'today');
+                });
+            }
+            
+            // Overdue tasks
+            const overdueTasks = appData.events.filter(e => e.date < today && e.status !== 'COMPLETED');
+            if (overdueTasks.length > 0) {
+                html += '<h3>⚠️ Overdue</h3>';
+                overdueTasks.forEach(task => {
+                    html += renderTask(task, 'overdue');
+                });
+            }
+            
+            // Tomorrow's tasks
+            const tomorrowTasks = appData.events.filter(e => e.date === tomorrow && e.status !== 'COMPLETED');
+            if (tomorrowTasks.length > 0) {
+                html += '<h3>🔜 Tomorrow</h3>';
+                tomorrowTasks.forEach(task => {
+                    html += renderTask(task, 'upcoming');
+                });
+            }
+            
+            // This week
+            const weekTasks = appData.events.filter(e => e.date > tomorrow && e.date <= weekFromNow && e.status !== 'COMPLETED');
+            if (weekTasks.length > 0) {
+                html += '<h3>📅 This Week</h3>';
+                weekTasks.forEach(task => {
+                    html += renderTask(task, 'upcoming');
+                });
+            }
+            
+            content.innerHTML = html;
+        }
+        
+        // Render single task
+        function renderTask(task, type) {
+            const checked = task.status === 'COMPLETED' ? 'checked' : '';
+            const completed = task.status === 'COMPLETED' ? 'completed' : '';
+            const badge = task.track.toLowerCase();
+            
+            return `
+                <div class="task-item ${type} ${completed}">
+                    <input type="checkbox" class="checkbox" ${checked} 
+                           onchange="toggleTask(${task.id})">
+                    <div class="task-content">
+                        <div class="task-title">
+                            ${task.title}
+                            <span class="badge ${badge}">${task.track}</span>
+                        </div>
+                        <div class="task-meta">${formatDate(task.date)}</div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Render timeline view
+        function renderTimeline() {
+            const content = document.getElementById('content');
+            const sortedEvents = [...appData.events].sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            let html = '<h2>Complete Timeline</h2>';
+            html += '<div class="timeline">';
+            
+            sortedEvents.forEach(event => {
+                const completed = event.status === 'COMPLETED' ? 'completed' : '';
+                html += `
+                    <div class="timeline-item ${completed}">
+                        <div class="timeline-date">${formatDate(event.date)}</div>
+                        <div class="timeline-content">
+                            <strong>${event.title}</strong>
+                            <span class="badge ${event.track.toLowerCase()}">${event.track}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            content.innerHTML = html;
+        }
+        
+        // Render documents
+        function renderDocuments() {
+            const content = document.getElementById('content');
+            
+            let html = '<h2>Document Checklist</h2>';
+            
+            // Progress bar
+            const obtained = appData.documents.filter(d => d.status === 'OBTAINED').length;
+            const total = appData.documents.length;
+            const percentage = Math.round((obtained / total) * 100);
+            
+            html += `
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${percentage}%">
+                        ${percentage}% Complete (${obtained}/${total})
+                    </div>
+                </div>
+            `;
+            
+            // Citizenship documents
+            html += '<h3>Citizenship Documents</h3>';
+            html += '<div class="document-grid">';
+            appData.documents.filter(d => d.type === 'CITIZENSHIP').forEach(doc => {
+                html += renderDocument(doc);
+            });
+            html += '</div>';
+            
+            // Business documents
+            html += '<h3>Business Documents</h3>';
+            html += '<div class="document-grid">';
+            appData.documents.filter(d => d.type === 'BUSINESS').forEach(doc => {
+                html += renderDocument(doc);
+            });
+            html += '</div>';
+            
+            content.innerHTML = html;
+        }
+        
+        // Render single document
+        function renderDocument(doc) {
+            const statusClass = doc.status.toLowerCase();
+            const statusIcon = doc.status === 'OBTAINED' ? '✓' : 
+                              doc.status === 'PENDING' ? '⏳' : '❌';
+            
+            return `
+                <div class="document-card ${statusClass}" onclick="toggleDocument(${doc.id})">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <strong>${doc.name}</strong>
+                        <span style="font-size: 1.5em;">${statusIcon}</span>
+                    </div>
+                    <div style="margin-top: 10px; color: #666;">
+                        Status: ${doc.status}
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Render all events
+        function renderAllEvents() {
+            const content = document.getElementById('content');
+            
+            let html = '<h2>All Events</h2>';
+            
+            // Citizenship events
+            html += '<h3>Citizenship Track</h3>';
+            appData.events.filter(e => e.track === 'CITIZENSHIP').forEach(event => {
+                html += renderTask(event, event.status === 'COMPLETED' ? 'completed' : 'upcoming');
+            });
+            
+            // Business events
+            html += '<h3>Business Track</h3>';
+            appData.events.filter(e => e.track === 'BUSINESS').forEach(event => {
+                html += renderTask(event, event.status === 'COMPLETED' ? 'completed' : 'upcoming');
+            });
+            
+            content.innerHTML = html;
+        }
+        
+        // Toggle task completion
+        function toggleTask(id) {
+            const event = appData.events.find(e => e.id === id);
+            if (event) {
+                event.status = event.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
+                saveData(appData);
+                updateCountdowns();
+                renderContent();
+            }
+        }
+        
+        // Toggle document status
+        function toggleDocument(id) {
+            const doc = appData.documents.find(d => d.id === id);
+            if (doc) {
+                const statuses = ['NEEDED', 'PENDING', 'OBTAINED'];
+                const currentIndex = statuses.indexOf(doc.status);
+                doc.status = statuses[(currentIndex + 1) % statuses.length];
+                saveData(appData);
+                updateCountdowns();
+                renderContent();
+            }
+        }
+        
+        // Format date for display
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const options = { month: 'short', day: 'numeric', year: 'numeric' };
+            return date.toLocaleDateString('en-US', options);
+        }
+        
+        // Modal functions
+        function openModal() {
+            document.getElementById('addModal').classList.add('active');
+            document.getElementById('eventDate').value = new Date().toISOString().split('T')[0];
+        }
+        
+        function closeModal() {
+            document.getElementById('addModal').classList.remove('active');
+        }
+        
+        function addEvent() {
+            const title = document.getElementById('eventTitle').value;
+            const track = document.getElementById('eventTrack').value;
+            const date = document.getElementById('eventDate').value;
+            const notes = document.getElementById('eventNotes').value;
+            
+            if (!title || !date) {
+                alert('Please fill in title and date');
+                return;
+            }
+            
+            const newEvent = {
+                id: appData.events.length + 1,
+                title: title,
+                track: track,
+                date: date,
+                notes: notes,
+                status: 'PENDING'
+            };
+            
+            appData.events.push(newEvent);
+            saveData(appData);
+            updateCountdowns();
+            renderContent();
+            closeModal();
+            
+            // Clear form
+            document.getElementById('eventTitle').value = '';
+            document.getElementById('eventNotes').value = '';
+        }
+        
+        // Initialize app
+        updateCountdowns();
+        renderTodayTasks();
+    </script>
+</body>
+</html>
